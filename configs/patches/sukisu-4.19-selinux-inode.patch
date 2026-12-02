@@ -1,0 +1,17 @@
+diff --git a/kernel/selinux/inode.c b/kernel/selinux/inode.c
+index 1aa11cc..f69e577 100644
+--- a/kernel/selinux/inode.c
++++ b/kernel/selinux/inode.c
+@@ -77,7 +77,12 @@ struct inode_security_struct *ksu_selinux_inode(const struct inode *inode)
+     }
+     return security;
+ #else
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+     return selinux_inode(inode);
++#else
++    /* pre-5.13: i_security is the inode_security_struct itself */
++    return inode->i_security;
++#endif
+ #endif
+ }
+ 
