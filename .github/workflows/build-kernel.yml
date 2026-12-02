@@ -85,6 +85,7 @@ jobs:
       run: |
         set -e
         cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel"
+        cp "$GITHUB_WORKSPACE/configs/${KERNEL_CONFIG}" "arch/${ARCH}/configs/${KERNEL_CONFIG}"
         # Empty .scmversion makes setlocalversion emit nothing (no trailing +)
         touch .scmversion
         DEFCONFIG="arch/${ARCH}/configs/${KERNEL_CONFIG}"
@@ -115,6 +116,7 @@ jobs:
         fi
         # dtbo.img is not flashed; skip it to avoid the missing mkdtimg tool
         sed -i 's/^CONFIG_BUILD_ARM64_DT_OVERLAY=y/# CONFIG_BUILD_ARM64_DT_OVERLAY is not set/' "$DEFCONFIG"
+        sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' "$DEFCONFIG"
         grep -E 'CONFIG_(KSU|KPROBES|OVERLAY_FS|LOCALVERSION)' "$DEFCONFIG" || true
 
     - name: Commit source changes
