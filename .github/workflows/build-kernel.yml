@@ -87,6 +87,16 @@ jobs:
         echo "KernelSU $(git -C KernelSU describe --tags 2>/dev/null || echo "$KERNELSU_TAG") installed"
         echo "UPLOADNAME=-SukiSU-$KERNELSU_TAG" >> "$GITHUB_ENV"
 
+    - name: Patch SukiSU compat
+      run: |
+        set -e
+        cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel"
+        # 4.19 has no MODULE_IMPORT_NS (added in 5.4); SukiSU calls it unguarded
+        if ! grep -q 'define MODULE_IMPORT_NS' include/linux/module.h; then
+          printf '\n#ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(ns)\n#endif\n' >> include/linux/module.h
+        fi
+        grep -rn 'MODULE_IMPORT_NS' drivers/kernelsu | head -5 || true
+
     - name: Patch defconfig
       run: |
         set -e
