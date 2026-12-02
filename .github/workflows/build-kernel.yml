@@ -19,7 +19,7 @@ jobs:
     - name: Load config
       run: |
         set -euo pipefail
-        get_cfg() { sed -n "s/^$1=//p" config.env | head -n 1; }
+        get_cfg() { sed -n "s/^$1=//p" config.env | tr -d '\r' | head -n 1; }
         {
           echo "KERNEL_SOURCE=$(get_cfg KERNEL_SOURCE)"
           echo "KERNEL_SOURCE_BRANCH=$(get_cfg KERNEL_SOURCE_BRANCH)"
@@ -40,7 +40,7 @@ jobs:
           echo "ENABLE_CCACHE=$(get_cfg ENABLE_CCACHE)"
           echo "BUILD_TIME=$(TZ=Asia/Shanghai date +%Y%m%d%H%M)"
         } >> "$GITHUB_ENV"
-        echo "EXTRA_CMDS=$(sed -n 's/^EXTRA_CMDS://p' config.env | head -n 1)" >> "$GITHUB_ENV"
+        echo "EXTRA_CMDS=$(sed -n 's/^EXTRA_CMDS://p' config.env | tr -d '\r' | head -n 1)" >> "$GITHUB_ENV"
         echo "DEVICE=$(get_cfg KERNEL_CONFIG | sed 's!vendor/!!;s/_defconfig//')" >> "$GITHUB_ENV"
         echo "===== config.env ====="
         cat config.env
