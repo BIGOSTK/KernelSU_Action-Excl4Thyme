@@ -30,7 +30,7 @@ jobs:
           echo "CLANG_BRANCH=$(get_cfg CLANG_BRANCH)"
           echo "ENABLE_KERNELSU=$(get_cfg ENABLE_KERNELSU)"
           echo "KERNELSU_TAG=$(get_cfg KERNELSU_TAG)"
-          echo "DISABLE_LTO=$(get_cfg DISABLE_LTO)"
+          echo "DISABLE_LTO_CFG=$(get_cfg DISABLE_LTO_CFG)"
           echo "DISABLE_CC_WERROR=$(get_cfg DISABLE_CC_WERROR)"
           echo "ADD_KPROBES_CONFIG=$(get_cfg ADD_KPROBES_CONFIG)"
           echo "ADD_OVERLAYFS_CONFIG=$(get_cfg ADD_OVERLAYFS_CONFIG)"
@@ -103,7 +103,7 @@ jobs:
           sed -i "s|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=\"${STOCK_LOCALVERSION}\"|" "$DEFCONFIG"
           echo "# CONFIG_LOCALVERSION_AUTO is not set" >> "$DEFCONFIG"
         fi
-        if [ "${DISABLE_LTO}" = "true" ]; then
+        if [ "${DISABLE_LTO_CFG}" = "true" ]; then
           sed -i 's/^CONFIG_LTO=y/CONFIG_LTO=n/' "$DEFCONFIG" || true
           sed -i 's/^CONFIG_LTO_CLANG=y/CONFIG_LTO_CLANG=n/' "$DEFCONFIG" || true
           sed -i 's/^CONFIG_THINLTO=y/CONFIG_THINLTO=n/' "$DEFCONFIG" || true
