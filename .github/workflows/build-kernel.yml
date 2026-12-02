@@ -87,6 +87,16 @@ jobs:
         echo "KernelSU $(git -C KernelSU describe --tags 2>/dev/null || echo "$KERNELSU_TAG") installed"
         echo "UPLOADNAME=-SukiSU-$KERNELSU_TAG" >> "$GITHUB_ENV"
 
+    - name: Apply SukiSU patches
+      run: |
+        set -e
+        cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel/KernelSU"
+        for p in "$GITHUB_WORKSPACE"/configs/patches/*.patch; do
+          [ -e "$p" ] || continue
+          echo "applying $(basename "$p")"
+          git apply -p1 "$p"
+        done
+
     - name: Patch SukiSU compat
       run: |
         set -e
