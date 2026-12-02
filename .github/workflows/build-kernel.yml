@@ -143,6 +143,7 @@ jobs:
         fi
         if ! grep -rq 'strscpy_pad' include/ lib/ 2>/dev/null; then
           printf '%s\n' '' '#ifndef KSU_COMPAT_STRSCPY_PAD' '#define KSU_COMPAT_STRSCPY_PAD' \
+            '#include <linux/errno.h>' \
             'static inline ssize_t strscpy_pad(char *dest, const char *src, size_t count)' \
             '{' '    ssize_t written;' '    if (!count)' '        return -E2BIG;' \
             '    written = strscpy(dest, src, count - 1);' '    if (written < 0)' '        return written;' \
