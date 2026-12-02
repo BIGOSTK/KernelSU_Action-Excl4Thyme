@@ -1,5 +1,5 @@
 diff --git a/kernel/policy/allowlist.c b/kernel/policy/allowlist.c
-index 69fc0b0..d2b41ea 100644
+index 69fc0b0..b2ad86d 100644
 --- a/kernel/policy/allowlist.c
 +++ b/kernel/policy/allowlist.c
 @@ -16,6 +16,7 @@
@@ -10,3 +10,12 @@ index 69fc0b0..d2b41ea 100644
  
  #include "klog.h" // IWYU pragma: keep
  #include "ksu.h"
+@@ -479,7 +480,7 @@ static void migrate_profile(u32 version, struct app_profile *profile)
+                 pr_info("migrated domain of profile: %s\n", profile->key);
+             }
+         }
+-        fallthrough;
++        /* fall through */
+     case 3:
+         if (profile->allow_su) {
+             profile->rp_config.profile.flags = FLAG_KSU_NO_NEW_PRIVS;

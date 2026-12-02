@@ -150,10 +150,6 @@ jobs:
             '    memset(dest + written, 0, count - written);' '    return written;' '}' '#endif' \
             >> include/linux/string.h
         fi
-        if ! grep -q 'define fallthrough' include/linux/compiler.h 2>/dev/null; then
-          printf '%s\n' '' '#ifndef fallthrough' '#define fallthrough do { } while (0)' '#endif' \
-            >> include/linux/compiler.h
-        fi
         tail -20 include/linux/uaccess.h; tail -5 include/linux/task_work.h
 
     - name: Patch defconfig
