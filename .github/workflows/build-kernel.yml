@@ -85,6 +85,8 @@ jobs:
       run: |
         set -e
         cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel"
+        # Empty .scmversion makes setlocalversion emit nothing (no trailing +)
+        touch .scmversion
         DEFCONFIG="arch/${ARCH}/configs/${KERNEL_CONFIG}"
         test -f "$DEFCONFIG"
         if [ "${ADD_KPROBES_CONFIG}" = "true" ]; then
