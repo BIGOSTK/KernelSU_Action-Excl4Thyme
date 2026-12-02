@@ -138,6 +138,12 @@ jobs:
             'static inline long copy_from_kernel_nofault(void *dst, const void *src, size_t size)' \
             '{' '    return probe_kernel_read(dst, src, size);' '}' '#endif' >> include/linux/uaccess.h
         fi
+        if ! grep -rq 'copy_to_user_nofault' include/ arch/arm64/include/ mm/ 2>/dev/null; then
+          printf '%s\n' '' '#ifndef KSU_COMPAT_COPY_TO_USER_NOFAULT' '#define KSU_COMPAT_COPY_TO_USER_NOFAULT' \
+            '#include <linux/version.h>' \
+            'static inline long copy_to_user_nofault(void __user *dst, const void *src, size_t size)' \
+            '{' '    return probe_kernel_write(dst, src, size);' '}' '#endif' >> include/linux/uaccess.h
+        fi
         if ! grep -q 'TWA_RESUME' include/linux/task_work.h 2>/dev/null; then
           printf '%s\n' '' '#ifndef TWA_RESUME' '#define TWA_RESUME true' '#endif' >> include/linux/task_work.h
         fi
