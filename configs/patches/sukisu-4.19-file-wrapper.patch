@@ -1,5 +1,5 @@
 diff --git a/kernel/infra/file_wrapper.c b/kernel/infra/file_wrapper.c
-index 795d94d..52235d2 100644
+index 795d94d..249f9c6 100644
 --- a/kernel/infra/file_wrapper.c
 +++ b/kernel/infra/file_wrapper.c
 @@ -95,7 +95,7 @@ static int ksu_wrapper_iopoll(struct kiocb *kiocb, struct io_comp_batch *icb, un
@@ -47,3 +47,15 @@ index 795d94d..52235d2 100644
      p->ops.fadvise = fp->f_op->fadvise ? ksu_wrapper_fadvise : NULL;
  
  #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+@@ -451,7 +457,11 @@ static struct inode *ksu_anon_inode_make_secure_inode(const char *name, const st
+     if (IS_ERR(inode))
+         return inode;
+     inode->i_flags &= ~S_PRIVATE;
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0)
+     error = security_inode_init_security_anon(inode, &qname, context_inode);
++#else
++    error = 0;
++#endif
+     if (error) {
+         iput(inode);
+         return ERR_PTR(error);
