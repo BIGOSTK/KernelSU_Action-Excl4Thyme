@@ -101,24 +101,18 @@ jobs:
         [ -f include/linux/hex.h ] || printf '#include <linux/kernel.h>\n' > include/linux/hex.h
         [ -f include/linux/unaligned.h ] || printf '#include <asm/unaligned.h>\n' > include/linux/unaligned.h
         ls -l include/linux/pgtable.h include/linux/hex.h include/linux/unaligned.h
-        # No-fault accessors, untagged_addr and TWA_RESUME all arrived after 4.19
-        if ! grep -rq 'copy_from_user_nofault' include/linux/uaccess.h include/linux/mm.h mm/maccess.h 2>/dev/null; then
-          printf '%s\n' '' \
-            '#include <linux/version.h>' \
-            '#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)' \
+        # 4.19 trees differ in which nofault helpers exist, so add each missing one separately
+        if ! grep -rq 'copy_from_user_nofault' include/ arch/arm64/include/ mm/ 2>/dev/null; then
+          printf '%s\n' '' '#include <linux/version.h>' \
             'static inline long copy_from_user_nofault(void *dst, const void __user *src, size_t size)' \
-            '{' \
-            '    return __copy_from_user_inatomic(dst, src, size);' \
-            '}' \
-            'static inline long strncpy_from_user_nofault(char *dst, const void __user *src, long count)' \
-            '{' \
-            '    return strncpy_from_user(dst, src, count);' \
-            '}' \
-            '#endif' \
-            '#ifndef untagged_addr' \
-            '#define untagged_addr(addr) (addr)' \
-            '#endif' >> include/linux/uaccess.h
+            '{' '    return __copy_from_user_inatomic(dst, src, size);' '}' >> include/linux/uaccess.h
         fi
+        if ! grep -rq 'strncpy_from_user_nofault' include/ arch/arm64/include/ mm/ 2>/dev/null; then
+          printf '%s\n' '' '#include <linux/version.h>' \
+            'static inline long strncpy_from_user_nofault(char *dst, const void __user *src, long count)' \
+            '{' '    return strncpy_from_user(dst, src, count);' '}' >> include/linux/uaccess.h
+        fi
+        printf '%s\n' '' '#ifndef untagged_addr' '#define untagged_addr(addr) (addr)' '#endif' >> include/linux/uaccess.h
         if ! grep -q 'TWA_RESUME' include/linux/task_work.h 2>/dev/null; then
           printf '%s\n' '' '#ifndef TWA_RESUME' '#define TWA_RESUME true' '#endif' >> include/linux/task_work.h
         fi
