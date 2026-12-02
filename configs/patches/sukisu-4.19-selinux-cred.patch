@@ -1,0 +1,20 @@
+diff --git a/kernel/selinux/selinux.c b/kernel/selinux/selinux.c
+index e5dcc4d..4694682 100644
+--- a/kernel/selinux/selinux.c
++++ b/kernel/selinux/selinux.c
+@@ -6,6 +6,15 @@
+ #include "klog.h" // IWYU pragma: keep
+ #include "ksu.h"
+ 
++// selinux_cred() is a 5.13 helper; earlier kernels keep the blob pointer in cred->security.
++#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0)
++static inline struct task_security_struct *ksu_cred_security(const struct cred *cred)
++{
++    return cred->security;
++}
++#define selinux_cred(c) ksu_cred_security(c)
++#endif
++
+ /*
+  * Cached SID values for frequently checked contexts.
+  * These are resolved once at init and used for fast u32 comparison
