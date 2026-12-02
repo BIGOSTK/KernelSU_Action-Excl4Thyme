@@ -115,6 +115,18 @@ jobs:
             '{' '    return strncpy_from_user(dst, src, count);' '}' '#endif' >> include/linux/uaccess.h
         fi
         printf '%s\n' '' '#ifndef untagged_addr' '#define untagged_addr(addr) (addr)' '#endif' >> include/linux/uaccess.h
+        if ! grep -rq 'copy_to_kernel_nofault' include/ arch/arm64/include/ mm/ 2>/dev/null; then
+          printf '%s\n' '' '#ifndef KSU_COMPAT_COPY_TO_KERNEL_NOFAULT' '#define KSU_COMPAT_COPY_TO_KERNEL_NOFAULT' \
+            '#include <linux/version.h>' \
+            'static inline long copy_to_kernel_nofault(void *dst, const void *src, size_t size)' \
+            '{' '    return probe_kernel_write(dst, src, size);' '}' '#endif' >> include/linux/uaccess.h
+        fi
+        if ! grep -rq 'copy_from_kernel_nofault' include/ arch/arm64/include/ mm/ 2>/dev/null; then
+          printf '%s\n' '' '#ifndef KSU_COMPAT_COPY_FROM_KERNEL_NOFAULT' '#define KSU_COMPAT_COPY_FROM_KERNEL_NOFAULT' \
+            '#include <linux/version.h>' \
+            'static inline long copy_from_kernel_nofault(void *dst, const void *src, size_t size)' \
+            '{' '    return probe_kernel_read(dst, src, size);' '}' '#endif' >> include/linux/uaccess.h
+        fi
         if ! grep -q 'TWA_RESUME' include/linux/task_work.h 2>/dev/null; then
           printf '%s\n' '' '#ifndef TWA_RESUME' '#define TWA_RESUME true' '#endif' >> include/linux/task_work.h
         fi
