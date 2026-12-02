@@ -96,6 +96,11 @@ jobs:
           printf '\n#ifndef MODULE_IMPORT_NS\n#define MODULE_IMPORT_NS(ns)\n#endif\n' >> include/linux/module.h
         fi
         grep -rn 'MODULE_IMPORT_NS' drivers/kernelsu | head -5 || true
+        # Headers SukiSU includes unguarded but 4.19 does not have
+        [ -f include/linux/pgtable.h ] || printf '#include <asm/pgtable.h>\n' > include/linux/pgtable.h
+        [ -f include/linux/hex.h ] || printf '#include <linux/kernel.h>\n' > include/linux/hex.h
+        [ -f include/linux/unaligned.h ] || printf '#include <asm/unaligned.h>\n' > include/linux/unaligned.h
+        ls -l include/linux/pgtable.h include/linux/hex.h include/linux/unaligned.h
 
     - name: Patch defconfig
       run: |
