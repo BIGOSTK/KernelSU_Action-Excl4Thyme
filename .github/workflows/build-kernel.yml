@@ -110,6 +110,7 @@ jobs:
         [ -f include/linux/pgtable.h ] || printf '#include <asm/pgtable.h>\n' > include/linux/pgtable.h
         [ -f include/linux/hex.h ] || printf '#include <linux/kernel.h>\n' > include/linux/hex.h
         [ -f include/linux/unaligned.h ] || printf '#include <asm/unaligned.h>\n' > include/linux/unaligned.h
+        [ -f include/uapi/linux/mount.h ] || printf '#include <linux/fs.h>\n' > include/uapi/linux/mount.h
         ls -l include/linux/pgtable.h include/linux/hex.h include/linux/unaligned.h
         # Appended code lands outside the header guard, so each snippet needs its own guard
         if ! grep -rq 'copy_from_user_nofault' include/ arch/arm64/include/ mm/ 2>/dev/null; then
