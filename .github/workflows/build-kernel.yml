@@ -29,12 +29,14 @@ jobs:
           echo "CLANG_SOURCE=$(get_cfg CLANG_SOURCE)"
           echo "CLANG_BRANCH=$(get_cfg CLANG_BRANCH)"
           echo "ENABLE_KERNELSU=$(get_cfg ENABLE_KERNELSU)"
+          echo "KERNELSU_REPO=$(get_cfg KERNELSU_REPO)"
           echo "KERNELSU_TAG=$(get_cfg KERNELSU_TAG)"
           echo "DISABLE_LTO_CFG=$(get_cfg DISABLE_LTO_CFG)"
           echo "DISABLE_CC_WERROR=$(get_cfg DISABLE_CC_WERROR)"
           echo "ADD_KPROBES_CONFIG=$(get_cfg ADD_KPROBES_CONFIG)"
           echo "ADD_OVERLAYFS_CONFIG=$(get_cfg ADD_OVERLAYFS_CONFIG)"
           echo "ADD_KSU_CONFIG=$(get_cfg ADD_KSU_CONFIG)"
+          echo "ADD_KALLSYMS_ALL=$(get_cfg ADD_KALLSYMS_ALL)"
           echo "SET_STOCK_LOCALVERSION=$(get_cfg SET_STOCK_LOCALVERSION)"
           echo "STOCK_LOCALVERSION=$(get_cfg STOCK_LOCALVERSION)"
           echo "ENABLE_CCACHE=$(get_cfg ENABLE_CCACHE)"
@@ -76,10 +78,14 @@ jobs:
         set -e
         cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel"
         rm -rf KernelSU
-        git clone --depth=1 -b "$KERNELSU_TAG" https://github.com/tiann/KernelSU KernelSU
+        # SukiSU keeps its kernel source in kernel/, matching the drivers/kernelsu symlink in this tree
+        git clone --depth=1 -b "$KERNELSU_TAG" "$KERNELSU_REPO" KernelSU
+        test -f KernelSU/kernel/Kbuild
         test -f KernelSU/kernel/Kconfig
+        ls -l drivers/kernelsu
+        test -f drivers/kernelsu/Kconfig
         echo "KernelSU $(git -C KernelSU describe --tags 2>/dev/null || echo "$KERNELSU_TAG") installed"
-        echo "UPLOADNAME=-KernelSU-$KERNELSU_TAG" >> "$GITHUB_ENV"
+        echo "UPLOADNAME=-SukiSU-$KERNELSU_TAG" >> "$GITHUB_ENV"
 
     - name: Patch defconfig
       run: |
@@ -101,6 +107,10 @@ jobs:
         fi
         if [ "${ADD_KSU_CONFIG}" = "true" ]; then
           echo "CONFIG_KSU=y" >> "$DEFCONFIG"
+        fi
+        if [ "${ADD_KALLSYMS_ALL}" = "true" ]; then
+          echo "CONFIG_KALLSYMS=y" >> "$DEFCONFIG"
+          echo "CONFIG_KALLSYMS_ALL=y" >> "$DEFCONFIG"
         fi
         if [ "${SET_STOCK_LOCALVERSION}" = "true" ]; then
           sed -i "s|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=\"${STOCK_LOCALVERSION}\"|" "$DEFCONFIG"

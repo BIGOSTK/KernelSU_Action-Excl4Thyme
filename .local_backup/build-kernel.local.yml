@@ -1,0 +1,194 @@
+name: Build Kernel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build thyme KernelSU kernel
+    runs-on: ubuntu-22.04
+    if: github.event.repository.owner.id == github.event.sender.id
+    env:
+      CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_HARDLINK: "true"
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Load config
+      run: |
+        set -euo pipefail
+        get_cfg() { sed -n "s/^$1=//p" config.env | tr -d '\r' | head -n 1; }
+        {
+          echo "KERNEL_SOURCE=$(get_cfg KERNEL_SOURCE)"
+          echo "KERNEL_SOURCE_BRANCH=$(get_cfg KERNEL_SOURCE_BRANCH)"
+          echo "KERNEL_CONFIG=$(get_cfg KERNEL_CONFIG)"
+          echo "KERNEL_IMAGE_NAME=$(get_cfg KERNEL_IMAGE_NAME)"
+          echo "ARCH=$(get_cfg ARCH)"
+          echo "CLANG_SOURCE=$(get_cfg CLANG_SOURCE)"
+          echo "CLANG_BRANCH=$(get_cfg CLANG_BRANCH)"
+          echo "ENABLE_KERNELSU=$(get_cfg ENABLE_KERNELSU)"
+          echo "KERNELSU_TAG=$(get_cfg KERNELSU_TAG)"
+          echo "DISABLE_LTO_CFG=$(get_cfg DISABLE_LTO_CFG)"
+          echo "DISABLE_CC_WERROR=$(get_cfg DISABLE_CC_WERROR)"
+          echo "ADD_KPROBES_CONFIG=$(get_cfg ADD_KPROBES_CONFIG)"
+          echo "ADD_OVERLAYFS_CONFIG=$(get_cfg ADD_OVERLAYFS_CONFIG)"
+          echo "ADD_KSU_CONFIG=$(get_cfg ADD_KSU_CONFIG)"
+          echo "SET_STOCK_LOCALVERSION=$(get_cfg SET_STOCK_LOCALVERSION)"
+          echo "STOCK_LOCALVERSION=$(get_cfg STOCK_LOCALVERSION)"
+          echo "ENABLE_CCACHE=$(get_cfg ENABLE_CCACHE)"
+          echo "BUILD_TIME=$(TZ=Asia/Shanghai date +%Y%m%d%H%M)"
+        } >> "$GITHUB_ENV"
+        echo "EXTRA_CMDS=$(sed -n 's/^EXTRA_CMDS://p' config.env | tr -d '\r' | head -n 1)" >> "$GITHUB_ENV"
+        echo "DEVICE=$(get_cfg KERNEL_CONFIG | sed 's!vendor/!!;s/_defconfig//')" >> "$GITHUB_ENV"
+        echo "===== config.env ====="
+        cat config.env
+
+    - name: Install build dependencies
+      run: |
+        set -e
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          git ccache bc bison flex build-essential libssl-dev libelf-dev \
+          lz4 zlib1g-dev libxml2-utils xsltproc unzip zip curl \
+          device-tree-compiler python3 cpio rsync
+        mkdir -p "$GITHUB_WORKSPACE/kernel_workspace"
+        nproc
+
+    - name: Download clang
+      run: |
+        set -e
+        cd "$GITHUB_WORKSPACE/kernel_workspace"
+        git clone --depth=1 -b "$CLANG_BRANCH" "$CLANG_SOURCE" clang-aosp
+        clang-aosp/bin/clang --version
+
+    - name: Download kernel source
+      run: |
+        set -e
+        cd "$GITHUB_WORKSPACE/kernel_workspace"
+        git clone --depth=1 -b "$KERNEL_SOURCE_BRANCH" "$KERNEL_SOURCE" android-kernel
+        cd android-kernel
+        head -n 4 Makefile
+
+    - name: Setup KernelSU
+      run: |
+        set -e
+        cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel"
+        rm -rf KernelSU
+        git clone --depth=1 -b "$KERNELSU_TAG" https://github.com/tiann/KernelSU KernelSU
+        test -f KernelSU/kernel/Kconfig
+        echo "KernelSU $(git -C KernelSU describe --tags 2>/dev/null || echo "$KERNELSU_TAG") installed"
+        echo "UPLOADNAME=-KernelSU-$KERNELSU_TAG" >> "$GITHUB_ENV"
+
+    - name: Patch defconfig
+      run: |
+        set -e
+        cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel"
+        cp "$GITHUB_WORKSPACE/configs/${KERNEL_CONFIG}" "arch/${ARCH}/configs/${KERNEL_CONFIG}"
+        # Empty .scmversion makes setlocalversion emit nothing (no trailing +)
+        touch .scmversion
+        DEFCONFIG="arch/${ARCH}/configs/${KERNEL_CONFIG}"
+        test -f "$DEFCONFIG"
+        if [ "${ADD_KPROBES_CONFIG}" = "true" ]; then
+          echo "CONFIG_MODULES=y" >> "$DEFCONFIG"
+          echo "CONFIG_KPROBES=y" >> "$DEFCONFIG"
+          echo "CONFIG_HAVE_KPROBES=y" >> "$DEFCONFIG"
+          echo "CONFIG_KPROBE_EVENTS=y" >> "$DEFCONFIG"
+        fi
+        if [ "${ADD_OVERLAYFS_CONFIG}" = "true" ]; then
+          echo "CONFIG_OVERLAY_FS=y" >> "$DEFCONFIG"
+        fi
+        if [ "${ADD_KSU_CONFIG}" = "true" ]; then
+          echo "CONFIG_KSU=y" >> "$DEFCONFIG"
+        fi
+        if [ "${SET_STOCK_LOCALVERSION}" = "true" ]; then
+          sed -i "s|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=\"${STOCK_LOCALVERSION}\"|" "$DEFCONFIG"
+          echo "# CONFIG_LOCALVERSION_AUTO is not set" >> "$DEFCONFIG"
+        fi
+        if [ "${DISABLE_LTO_CFG}" = "true" ]; then
+          sed -i 's/^CONFIG_LTO=y/CONFIG_LTO=n/' "$DEFCONFIG" || true
+          sed -i 's/^CONFIG_LTO_CLANG=y/CONFIG_LTO_CLANG=n/' "$DEFCONFIG" || true
+          sed -i 's/^CONFIG_THINLTO=y/CONFIG_THINLTO=n/' "$DEFCONFIG" || true
+        fi
+        if [ "${DISABLE_CC_WERROR}" = "true" ]; then
+          echo "CONFIG_CC_WERROR=n" >> "$DEFCONFIG"
+        fi
+        # dtbo.img is not flashed; skip it to avoid the missing mkdtimg tool
+        sed -i 's/^CONFIG_BUILD_ARM64_DT_OVERLAY=y/# CONFIG_BUILD_ARM64_DT_OVERLAY is not set/' "$DEFCONFIG"
+        sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' "$DEFCONFIG"
+        grep -E 'CONFIG_(KSU|KPROBES|OVERLAY_FS|LOCALVERSION)' "$DEFCONFIG" || true
+
+    - name: Commit source changes
+      run: |
+        set -e
+        cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel"
+        git config user.name "ci"
+        git config user.email "ci@local"
+        git add -A
+        git commit -m "ci build" --no-verify || true
+        git status --short
+        git log --oneline -1
+
+    - name: Setup ccache
+      if: env.ENABLE_CCACHE == 'true'
+      uses: hendrikmuhs/ccache-action@v1.2
+      with:
+        key: thyme-ksu-${{ env.KERNELSU_TAG }}
+        max-size: 2G
+
+    - name: Build kernel
+      run: |
+        set -e
+        cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel"
+        export PATH="$GITHUB_WORKSPACE/kernel_workspace/clang-aosp/bin:$PATH"
+        export KBUILD_BUILD_HOST=Github-Action
+        export KBUILD_BUILD_USER="$(echo "$GITHUB_ACTOR" | tr 'A-Z' 'a-z')"
+        MAKE_ARGS="-j$(nproc --all) O=out ARCH=${ARCH} ${EXTRA_CMDS} CROSS_COMPILE=aarch64-linux-android-"
+        make ${MAKE_ARGS} CC=clang "${KERNEL_CONFIG}"
+        if [ "${ENABLE_CCACHE}" = "true" ]; then
+          make ${MAKE_ARGS} CC="ccache clang"
+        else
+          make ${MAKE_ARGS} CC=clang
+        fi
+
+    - name: Check build output
+      run: |
+        set -e
+        cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel"
+        IMAGE="out/arch/${ARCH}/boot/${KERNEL_IMAGE_NAME}"
+        test -f "$IMAGE"
+        ls -lh "$IMAGE"
+        cat out/include/config/kernel.release
+        grep -E 'CONFIG_(KSU|KPROBES|LOCALVERSION)=' out/.config || true
+
+    - name: Package AnyKernel3
+      run: |
+        set -e
+        cd "$GITHUB_WORKSPACE/kernel_workspace"
+        git clone --depth=1 https://github.com/donvito007/AnyKernel3
+        cp "android-kernel/out/arch/${ARCH}/boot/${KERNEL_IMAGE_NAME}" AnyKernel3/
+        sed -i 's/^do.devicecheck=.*/do.devicecheck=0/' AnyKernel3/anykernel.sh
+        rm -rf AnyKernel3/.git
+        grep -nE '^(block|is_slot_device|do.devicecheck)=' AnyKernel3/anykernel.sh
+
+    - name: Upload kernel Image
+      uses: actions/upload-artifact@v4
+      with:
+        name: Image${{ env.UPLOADNAME }}-${{ env.DEVICE }}-${{ env.BUILD_TIME }}
+        path: kernel_workspace/android-kernel/out/arch/${{ env.ARCH }}/boot/${{ env.KERNEL_IMAGE_NAME }}
+        if-no-files-found: error
+
+    - name: Upload AnyKernel3 package
+      uses: actions/upload-artifact@v4
+      with:
+        name: AnyKernel3${{ env.UPLOADNAME }}-${{ env.DEVICE }}-${{ env.BUILD_TIME }}
+        path: kernel_workspace/AnyKernel3/
+        if-no-files-found: error
+
+    - name: Upload kernel config
+      uses: actions/upload-artifact@v4
+      with:
+        name: config${{ env.UPLOADNAME }}-${{ env.DEVICE }}-${{ env.BUILD_TIME }}
+        path: kernel_workspace/android-kernel/out/.config
+        if-no-files-found: warn
