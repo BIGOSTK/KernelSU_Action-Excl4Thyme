@@ -111,6 +111,8 @@ jobs:
         if [ "${DISABLE_CC_WERROR}" = "true" ]; then
           echo "CONFIG_CC_WERROR=n" >> "$DEFCONFIG"
         fi
+        # dtbo.img is not flashed; skip it to avoid the missing mkdtimg tool
+        sed -i 's/^CONFIG_BUILD_ARM64_DT_OVERLAY=y/# CONFIG_BUILD_ARM64_DT_OVERLAY is not set/' "$DEFCONFIG"
         grep -E 'CONFIG_(KSU|KPROBES|OVERLAY_FS|LOCALVERSION)' "$DEFCONFIG" || true
 
     - name: Setup ccache
