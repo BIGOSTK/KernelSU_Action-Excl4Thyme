@@ -93,8 +93,12 @@ jobs:
         cd "$GITHUB_WORKSPACE/kernel_workspace/android-kernel/KernelSU"
         for p in "$GITHUB_WORKSPACE"/configs/patches/*.patch; do
           [ -e "$p" ] || continue
-          echo "applying $(basename "$p")"
-          git apply -p1 "$p"
+          if git apply --check -p1 "$p" 2>/dev/null; then
+            echo "applying $(basename "$p")"
+            git apply -p1 "$p"
+          else
+            echo "skipping $(basename "$p"): not applicable to this tree"
+          fi
         done
 
     - name: Patch SukiSU compat
